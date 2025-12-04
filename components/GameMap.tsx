@@ -1,13 +1,14 @@
 import React, { useRef } from 'react';
 import { 
   Sprout, Ghost, Box, Trash2, Droplet, MapPin, 
-  Target, Flame, Sword, Archive, LayoutGrid
+  Target, Flame, Sword, Archive, LayoutGrid, HardHat
 } from 'lucide-react';
 import { ActiveAction, ItemType, MapItem, ZoneType } from '../types';
-import { ITEM_LABELS } from '../constants';
+import { ITEM_LABELS, INTERACTION_RANGE } from '../constants';
 
 interface GameMapProps {
   items: MapItem[];
+  playerPos: { x: number, y: number };
   activeAction: ActiveAction | null;
   onMapClick: (x: number, y: number, item?: MapItem) => void;
   onDepotClick: () => void;
@@ -34,7 +35,7 @@ const getItemIcon = (type: ItemType, isPlaced: boolean = false) => {
   }
 };
 
-const GameMap: React.FC<GameMapProps> = ({ items, activeAction, onMapClick, onDepotClick }) => {
+const GameMap: React.FC<GameMapProps> = ({ items, playerPos, activeAction, onMapClick, onDepotClick }) => {
   const mapRef = useRef<HTMLDivElement>(null);
 
   const handleClick = (e: React.MouseEvent) => {
@@ -89,6 +90,29 @@ const GameMap: React.FC<GameMapProps> = ({ items, activeAction, onMapClick, onDe
         <div className="text-center text-white">
             <LayoutGrid size={24} className="mx-auto"/>
             <div className="text-[0.6rem] font-bold mt-1">DEPOT</div>
+        </div>
+      </div>
+
+      {/* Player Character */}
+      <div
+        className="absolute transform -translate-x-1/2 -translate-y-1/2 z-40 pointer-events-none transition-all duration-75"
+        style={{ left: `${playerPos.x}%`, top: `${playerPos.y}%` }}
+      >
+        <div className="relative">
+             {/* Character Icon */}
+             <div className="w-10 h-10 bg-yellow-400 rounded-full border-2 border-black flex items-center justify-center shadow-xl">
+                 <HardHat className="text-black w-6 h-6" />
+             </div>
+             {/* Range Indicator Ring */}
+             <div 
+                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border border-white/30 rounded-full bg-white/5 pointer-events-none"
+                style={{ 
+                    width: `${INTERACTION_RANGE * 2}vw`, // Rough approximation using viewport width unit for responsiveness relative to screen
+                    height: `${INTERACTION_RANGE * 2}vw`,
+                    maxWidth: `${INTERACTION_RANGE * 20}px`, // Fallback/constraint
+                    maxHeight: `${INTERACTION_RANGE * 20}px`
+                }}
+             />
         </div>
       </div>
 

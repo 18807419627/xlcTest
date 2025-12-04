@@ -9,6 +9,10 @@ export const MAX_INVENTORY_SLOTS_LIMIT = 10;
 export const INITIAL_INVENTORY_SLOTS = 6;
 export const EXPAND_COST_SECONDS = 10;
 
+// Player Settings
+export const PLAYER_SPEED = 40; // Percentage of screen per second
+export const INTERACTION_RANGE = 15; // Percentage of screen distance
+
 export const SCORES = {
   CLEAN: 5,
   WATER: 5,

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
-  Pause, BookOpen, Clock, Star 
+  Pause, BookOpen, Clock, Star, User
 } from 'lucide-react';
 
 import { 
@@ -9,7 +9,7 @@ import {
 import { 
   GAME_DURATION, INITIAL_INVENTORY_SLOTS, MAX_INVENTORY_SLOTS_LIMIT, 
   EXPAND_COST_SECONDS, SCORES, ACTION_DURATIONS, RECYCLE_REWARDS, 
-  GOALS, INITIAL_MAP_ITEMS, getZone, ITEM_LABELS
+  GOALS, INITIAL_MAP_ITEMS, getZone, ITEM_LABELS, PLAYER_SPEED, INTERACTION_RANGE
 } from './constants';
 
 import GameMap from './components/GameMap';
@@ -27,6 +27,9 @@ const App: React.FC = () => {
   const [inventory, setInventory] = useState<(InventorySlot | null)[]>([]);
   const [capacity, setCapacity] = useState(INITIAL_INVENTORY_SLOTS);
   const [selectedSlotIndex, setSelectedSlotIndex] = useState<number | null>(null);
+  
+  // Player State
+  const [playerPos, setPlayerPos] = useState({ x: 50, y: 50 });
 
   // Interaction State
   const [activeAction, setActiveAction] = useState<ActiveAction | null>(null);
@@ -34,12 +37,27 @@ const App: React.FC = () => {
   const [showShop, setShowShop] = useState(false);
   const [logs, setLogs] = useState<string[]>(["Welcome recruit! Check the manual."]);
 
-  // Refs for timers to avoid stale closures
+  // Refs
   const actionTimeoutRef = useRef<number | null>(null);
+  const keysPressed = useRef<Record<string, boolean>>({});
+  const lastFrameTime = useRef<number>(0);
+  const animationFrameRef = useRef<number | null>(null);
 
   // --- Initialization ---
   useEffect(() => {
     resetGame();
+    
+    // Bind Key Events
+    const handleKeyDown = (e: KeyboardEvent) => { keysPressed.current[e.key.toLowerCase()] = true; };
+    const handleKeyUp = (e: KeyboardEvent) => { keysPressed.current[e.key.toLowerCase()] = false; };
+    
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    
+    return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+        window.removeEventListener('keyup', handleKeyUp);
+    };
   }, []);
 
   const resetGame = () => {
@@ -54,6 +72,7 @@ const App: React.FC = () => {
     setActiveAction(null);
     setShowManual(true);
     setShowShop(false);
+    setPlayerPos({ x: 50, y: 50 });
     setLogs(["System initialized. Waiting for start command..."]);
   };
 
@@ -65,7 +84,6 @@ const App: React.FC = () => {
   useEffect(() => {
     let interval: number | undefined;
     if (status === GameStatus.PLAYING && timeLeft > 0) {
-      // Cast to unknown then number to satisfy TS if it infers NodeJS.Timeout
       interval = window.setInterval(() => {
         setTimeLeft((prev) => {
             if (prev <= 1) {
@@ -78,6 +96,49 @@ const App: React.FC = () => {
     }
     return () => clearInterval(interval);
   }, [status, timeLeft]);
+
+  // --- Player Movement Loop ---
+  useEffect(() => {
+      const loop = (time: number) => {
+          if (status === GameStatus.PLAYING) {
+              const deltaSeconds = (time - lastFrameTime.current) / 1000;
+              lastFrameTime.current = time;
+              
+              if (deltaSeconds < 0.2) { // Cap lag spikes
+                  const keys = keysPressed.current;
+                  let dx = 0;
+                  let dy = 0;
+                  
+                  if (keys['w'] || keys['arrowup']) dy -= 1;
+                  if (keys['s'] || keys['arrowdown']) dy += 1;
+                  if (keys['a'] || keys['arrowleft']) dx -= 1;
+                  if (keys['d'] || keys['arrowright']) dx += 1;
+                  
+                  if (dx !== 0 || dy !== 0) {
+                      // Normalize vector
+                      const length = Math.sqrt(dx * dx + dy * dy);
+                      dx /= length;
+                      dy /= length;
+                      
+                      setPlayerPos(prev => {
+                          const nextX = Math.max(2, Math.min(98, prev.x + dx * PLAYER_SPEED * deltaSeconds));
+                          const nextY = Math.max(2, Math.min(98, prev.y + dy * PLAYER_SPEED * deltaSeconds));
+                          return { x: nextX, y: nextY };
+                      });
+                  }
+              }
+          } else {
+              lastFrameTime.current = time;
+          }
+          animationFrameRef.current = requestAnimationFrame(loop);
+      };
+      
+      animationFrameRef.current = requestAnimationFrame(loop);
+      return () => {
+          if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
+      }
+  }, [status]);
+
 
   // --- Action Logic ---
 
@@ -214,9 +275,22 @@ const App: React.FC = () => {
 
   // --- User Interactions ---
 
+  // Helper to check range
+  const isInRange = (targetX: number, targetY: number) => {
+      const dist = Math.sqrt(Math.pow(playerPos.x - targetX, 2) + Math.pow(playerPos.y - targetY, 2));
+      return dist <= INTERACTION_RANGE;
+  };
+
   const handleMapClick = (x: number, y: number, item?: MapItem) => {
     if (status !== GameStatus.PLAYING) return;
     if (activeAction) return; // Busy
+
+    // Check Range
+    if (!isInRange(x, y)) {
+        addLog("Too far! Move closer (WASD).");
+        // Flash log or shake effect could go here
+        return;
+    }
 
     // 1. Interacting with existing item
     if (item) {
@@ -349,10 +423,16 @@ const App: React.FC = () => {
       <main className="flex-1 relative">
           <GameMap 
             items={mapItems} 
+            playerPos={playerPos}
             activeAction={activeAction} 
             onMapClick={handleMapClick}
             onDepotClick={() => {
-                if (status === GameStatus.PLAYING) setShowShop(true);
+                // Also check range for depot
+                if (isInRange(50, 50)) {
+                    if (status === GameStatus.PLAYING) setShowShop(true);
+                } else {
+                    addLog("Too far from Depot!");
+                }
             }}
           />
 
@@ -391,8 +471,9 @@ const App: React.FC = () => {
 
              {/* HELP TEXT */}
              <div className="w-1/4 text-right text-stone-500 text-xs">
+                 <p className="flex items-center justify-end font-bold text-white mb-1"><User size={12} className="mr-1"/> WASD to Move</p>
                  <p>L-Click: Interact/Place</p>
-                 <p>R-Click: Cancel (N/A)</p>
+                 <p>Move close to interact</p>
              </div>
          </div>
       </footer>
