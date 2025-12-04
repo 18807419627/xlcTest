@@ -1,8 +1,7 @@
 import React from 'react';
 import { InventorySlot, ItemType } from '../types';
 import { ITEM_LABELS } from '../constants';
-import { Plus, Package } from 'lucide-react';
-import { Ghost, Box, Target, Flame, Sword } from 'lucide-react';
+import { Plus, Package, Ghost, Box, Target, Flame, Sword } from 'lucide-react';
 
 interface InventoryProps {
   slots: InventorySlot[];

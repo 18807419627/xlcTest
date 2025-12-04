@@ -1,11 +1,10 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
-  Pause, BookOpen, Clock, Star, 
-  Trash2, Droplet, LayoutGrid, CheckCircle, AlertCircle
+  Pause, BookOpen, Clock, Star 
 } from 'lucide-react';
 
 import { 
-  GameStatus, ItemType, ZoneType, MapItem, InventorySlot, ActiveAction, ActionType 
+  GameStatus, ItemType, MapItem, InventorySlot, ActiveAction 
 } from './types';
 import { 
   GAME_DURATION, INITIAL_INVENTORY_SLOTS, MAX_INVENTORY_SLOTS_LIMIT, 
@@ -24,7 +23,7 @@ const App: React.FC = () => {
   const [score, setScore] = useState(0);
   
   // Entity State
-  const [mapItems, setMapItems] = useState<MapItem[]>([]); // Initialize later
+  const [mapItems, setMapItems] = useState<MapItem[]>([]); 
   const [inventory, setInventory] = useState<(InventorySlot | null)[]>([]);
   const [capacity, setCapacity] = useState(INITIAL_INVENTORY_SLOTS);
   const [selectedSlotIndex, setSelectedSlotIndex] = useState<number | null>(null);
@@ -47,7 +46,8 @@ const App: React.FC = () => {
     setStatus(GameStatus.INIT);
     setTimeLeft(GAME_DURATION);
     setScore(0);
-    setMapItems([...INITIAL_MAP_ITEMS]); // Deep copy via spread usually safe for simple objects
+    setMapItems([...INITIAL_MAP_ITEMS]); 
+    // Initialize inventory with nulls
     setInventory(new Array(INITIAL_INVENTORY_SLOTS).fill(null));
     setCapacity(INITIAL_INVENTORY_SLOTS);
     setSelectedSlotIndex(null);
@@ -65,6 +65,7 @@ const App: React.FC = () => {
   useEffect(() => {
     let interval: number | undefined;
     if (status === GameStatus.PLAYING && timeLeft > 0) {
+      // Cast to unknown then number to satisfy TS if it infers NodeJS.Timeout
       interval = window.setInterval(() => {
         setTimeLeft((prev) => {
             if (prev <= 1) {
@@ -73,7 +74,7 @@ const App: React.FC = () => {
             }
             return prev - 1;
         });
-      }, 1000);
+      }, 1000) as unknown as number;
     }
     return () => clearInterval(interval);
   }, [status, timeLeft]);
@@ -84,9 +85,11 @@ const App: React.FC = () => {
     if (activeAction) return; // Busy
     setActiveAction(action);
 
-    actionTimeoutRef.current = window.setTimeout(() => {
+    const timeoutId = window.setTimeout(() => {
       completeAction(action);
     }, action.duration);
+    
+    actionTimeoutRef.current = timeoutId as unknown as number;
   };
 
   const cancelAction = () => {
@@ -257,8 +260,6 @@ const App: React.FC = () => {
   const calculateFinalScore = () => {
       let placementScore = 0;
       let cleanScore = score; // Already accumulated
-      let recycleScore = 0; // Already accumulated in score, but we can separate if tracked separately. 
-      // For this simple implementation, 'score' holds clean+recycle. We'll approximate for the breakdown.
       
       // Calculate placement
       const placedItems = mapItems.filter(i => i.isPlaced);
@@ -417,8 +418,6 @@ const App: React.FC = () => {
         inventoryFull={!inventory.some(slot => slot === null || slot.count < 5)}
         onTakeItem={(type) => {
             addToInventory(type);
-            // If full, addToInventory handles log
-            // Close shop optional, keep open for multiple buys
         }}
       />
 

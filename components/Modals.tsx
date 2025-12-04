@@ -1,7 +1,7 @@
 import React from 'react';
 import { GameGoal, GameStatus, ItemType, ZoneType } from '../types';
 import { ITEM_LABELS, SHOP_ITEMS } from '../constants';
-import { X, Play, RefreshCw, Trophy } from 'lucide-react';
+import { X, Play, RefreshCw } from 'lucide-react';
 
 // --- Manual / Goal Modal ---
 export const ManualModal: React.FC<{ 
